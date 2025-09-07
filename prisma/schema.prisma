@@ -1,0 +1,242 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  image         String?
+  password      String? // For credentials auth
+  emailVerified DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  facebookConnections FacebookConnection[]
+  pages               Page[]
+  adAccounts           AdAccount[]
+  campaigns            Campaign[]
+  adSets               AdSet[]
+  ads                  Ad[]
+  posts                Post[]
+  pageMetrics          PageMetric[]
+  adMetrics            AdMetric[]
+  reports              Report[]
+  dashboards           Dashboard[]
+
+  @@map("users")
+}
+
+model FacebookConnection {
+  id                String   @id @default(cuid())
+  userId            String
+  accessToken       String // Encrypted
+  refreshToken      String? // Encrypted
+  expiresAt         DateTime?
+  facebookUserId    String
+  facebookUserName  String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, facebookUserId])
+  @@map("facebook_connections")
+}
+
+model Page {
+  id             String   @id @default(cuid())
+  userId         String
+  facebookPageId String
+  name           String
+  accessToken    String // Encrypted
+  category       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posts    Post[]
+  metrics  PageMetric[]
+
+  @@unique([userId, facebookPageId])
+  @@map("pages")
+}
+
+model AdAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  facebookAdAccountId String
+  name              String
+  currency          String
+  timezoneName      String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns Campaign[]
+
+  @@unique([userId, facebookAdAccountId])
+  @@map("ad_accounts")
+}
+
+model Campaign {
+  id                String   @id @default(cuid())
+  userId            String
+  adAccountId       String
+  facebookCampaignId String
+  name              String
+  status            String
+  objective         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adAccount  AdAccount @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  adSets     AdSet[]
+
+  @@unique([userId, facebookCampaignId])
+  @@map("campaigns")
+}
+
+model AdSet {
+  id             String   @id @default(cuid())
+  userId         String
+  campaignId     String
+  facebookAdSetId String
+  name           String
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads      Ad[]
+
+  @@unique([userId, facebookAdSetId])
+  @@map("ad_sets")
+}
+
+model Ad {
+  id          String   @id @default(cuid())
+  userId      String
+  adSetId     String
+  facebookAdId String
+  name        String
+  status      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adSet AdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  metrics AdMetric[]
+
+  @@unique([userId, facebookAdId])
+  @@map("ads")
+}
+
+model Post {
+  id           String   @id @default(cuid())
+  userId       String
+  pageId       String
+  facebookPostId String
+  message      String?
+  createdTime  DateTime
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, facebookPostId])
+  @@map("posts")
+}
+
+model PageMetric {
+  id        String   @id @default(cuid())
+  pageId    String
+  userId    String
+  date      DateTime
+  impressions Int?
+  reach      Int?
+  engagements Int?
+  likes      Int?
+  comments   Int?
+  shares     Int?
+  createdAt DateTime @default(now())
+
+  // Relations
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, date])
+  @@map("page_metrics")
+}
+
+model AdMetric {
+  id             String   @id @default(cuid())
+  adId           String
+  userId         String
+  date           DateTime
+  spend          Float?
+  impressions    Int?
+  clicks         Int?
+  ctr            Float?
+  cpc            Float?
+  conversions    Int?
+  conversionValue Float?
+  roas           Float? // Calculated as conversionValue / spend
+  createdAt      DateTime @default(now())
+
+  // Relations
+  ad   Ad   @relation(fields: [adId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([adId, date])
+  @@map("ad_metrics")
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  dashboardId String? // Reference to saved dashboard
+  frequency   String // daily, weekly, monthly
+  recipients  String // JSON array of emails
+  lastSent    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+model Dashboard {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  widgets   String // JSON array of widget configurations
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("dashboards")
+}
